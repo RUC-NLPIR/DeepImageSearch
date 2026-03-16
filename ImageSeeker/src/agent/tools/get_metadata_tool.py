@@ -12,7 +12,8 @@ Get Metadata Tool
       - time: str: the time of the photo, in the format of "YYYY-MM-DD HH:MM:SS"
       - address: str: the address of the photo
 """
-from typing import List, Dict, Any, Optional
+import json
+from typing import List, Dict, Any, Optional, Union
 from pydantic import BaseModel, Field
 from typing import Annotated
 from langgraph.prebuilt import InjectedState
@@ -26,8 +27,8 @@ class Metadata(BaseModel):
 
 
 class GetMetadataToolArgs(BaseModel):
-    photos: List[str] = Field([], description="List of photo ids to look up.")
-    fields: Optional[List[str]] = Field(
+    photos: List[str] = Field([], description="List of photo ids to look up. Maximum 20 photos per call; if you have more candidates, prioritise the most promising ones or call in batches.")
+    fields: Optional[Union[List[str], str]] = Field(
         None,
         description=(
             "Subset of metadata fields to return. Defaults to all available fields.\n"
@@ -72,12 +73,26 @@ class GetMetadataTool(BaseTool):
         id2metadata: Annotated[Dict[str, Dict[str, Any]], InjectedState("id2metadata")],
     ) -> GetMetadataToolResponse:
         results = []
-        
+
+        # Hard cap to avoid context overflow
+        MAX_PHOTOS = 20
+        if len(photos) > MAX_PHOTOS:
+            photos = photos[:MAX_PHOTOS]
+
+        # Normalize fields: handle JSON string encoding from some LLMs (e.g. '["address"]')
+        if isinstance(fields, str):
+            try:
+                fields = json.loads(fields)
+            except (json.JSONDecodeError, ValueError):
+                fields = None
+        if fields and not isinstance(fields, list):
+            fields = list(fields)
+
         # Get all available fields from the Metadata model
-        all_fields = set[str](Metadata.model_fields.keys())
-        
+        all_fields = set(Metadata.model_fields.keys())
+
         # Determine which fields to return (default to all if not specified)
-        fields_to_return = set[str](fields) if fields else all_fields
+        fields_to_return = set(fields) & all_fields if fields else all_fields
         
         for photo_id in photos:
             # Check if photo exists in metadata

@@ -81,10 +81,20 @@ class ImageSearchToolArgsNoMemory(BaseModel):
 
     top_k: int = Field(
         20,
-        description="Number of top retrieved candidates to return."
+        description="Number of top retrieved candidates to return. Maximum is 20; larger values will be capped."
+    )
+
+    offset: int = Field(
+        0,
+        description=(
+            "Zero-based rank offset for pagination. "
+            "offset=0 returns ranks 1–20, offset=20 returns ranks 21–40, etc. "
+            "Use this to retrieve the next page when the first page did not contain satisfying matches."
+        )
     )
 
     # Injected state
+
     user_id: Annotated[str, InjectedState("user_id")]
     id2path: Annotated[Dict[str, str], InjectedState("id2path")]
     photo_subsets: Annotated[Dict[str, List[str]], InjectedState("photo_subsets")]
@@ -121,8 +131,8 @@ class ImageSearchTool(BaseTool):
         "RULES:\n"
         "- By default, search is performed over the entire image collection.\n"
         "- Use `search_within` ONLY when the user intent or prior reasoning establishes that the target must lie inside that subset. Do NOT restrict scope merely because a subset exists.\n"
-        "- Choose `top_k` based on expected diversity/frequency of matches. Prefer moderate-to-large values when uncertain.\n"
-        "- If many of the top results are strong matches, increase `top_k` in a follow-up search to avoid truncating valid results.\n"
+        "- Choose `top_k` based on expected diversity/frequency of matches. Maximum is 20.\n"
+        "- Use `offset` to paginate: offset=0 returns ranks 1–20, offset=20 returns ranks 21–40, etc. Repeat the same query with a higher offset if the first page did not contain satisfying matches.\n"
         "- This is an approximate similarity search. The returned candidates may include false positives and may omit true matches.\n"
         "- Always examine the automatically displayed images to confirm which results truly satisfy the intended meaning of the query. \n"
         "- Only up to the top 20 results will be automatically shown with image previews. To inspect additional candidates visually or at higher fidelity, use a photo-viewing tool on selected photo IDs."
@@ -142,45 +152,47 @@ class ImageSearchTool(BaseTool):
             # Use full schema with all fields
             self.args_schema = ImageSearchToolArgs
 
-    def _perform_multimodal_search(self, query_request: QueryRequest) -> List[Tuple[str, float]]:
+    def _perform_multimodal_search(self, query_request: QueryRequest) -> Tuple[List[Tuple[str, float]], Optional[str]]:
+        """Returns (results, error_message). error_message is None on success."""
         search_api_url = os.getenv("SEARCH_API_URL")
-        try:
-            # send request
-            start_time = time.time()
-            response = requests.post(search_api_url, json=query_request, timeout=30)
-            end_time = time.time()
-            
-            # process response
-            results: List[Tuple[str, float]] = []
-            if response.status_code == 200:
-                # request succeeded
-                response_data = response.json()
-                if response_data.get("results"):
-                    # remove text and image_path
-                    results = [(r["id"], r["score"]) for r in response_data["results"]]
-                else:
-                    logger.warning("Failed to get valid results from response.")
-                    
-            else:
-                # request failed
-                logger.error("Request Error!")
-                try:
-                    error_details = response.json()
-                    logger.error(f"Error details: \n{json.dumps(error_details, indent=2, ensure_ascii=False)}")
-                except json.JSONDecodeError:
-                    logger.error(f"Unable to parse response: \n{response.text}")
+        if not search_api_url:
+            return [], "SEARCH_API_URL environment variable is not set"
 
+        try:
+            response = requests.post(search_api_url, json=query_request, timeout=30)
+
+            if response.status_code == 200:
+                response_data = response.json()
+                results = [(r["id"], r["score"]) for r in response_data.get("results", [])]
+                return results, None
+            else:
+                try:
+                    detail = response.json().get("detail", response.text[:200])
+                except Exception:
+                    detail = response.text[:200]
+                error_msg = f"Retriever returned HTTP {response.status_code}: {detail}"
+                logger.error(error_msg)
+                return [], error_msg
+
+        except requests.exceptions.ConnectionError as e:
+            error_msg = f"Retriever service unreachable at {search_api_url} — is the retriever server running? ({type(e).__name__})"
+            logger.error(error_msg)
+            return [], error_msg
+        except requests.exceptions.Timeout:
+            error_msg = f"Retriever timed out (30s) at {search_api_url}"
+            logger.error(error_msg)
+            return [], error_msg
         except requests.exceptions.RequestException as e:
-            logger.error(f"\nError during requesting: {e}")
-            return []
-        
-        return results
+            error_msg = f"Retriever request failed: {e}"
+            logger.error(error_msg)
+            return [], error_msg
 
     def _run(
-        self, 
+        self,
         text: str = "",
         photos: List[str] = [],
         top_k: int = 20,
+        offset: int = 0,
         save_as: Optional[str] = None,
         search_within: Optional[str] = None,
         *,
@@ -194,7 +206,12 @@ class ImageSearchTool(BaseTool):
         if self._disable_explicit_memory:
             save_as = None
             search_within = None
-        
+
+        # Hard cap to avoid context overflow; request offset+top_k so we can slice
+        top_k = min(top_k, 20)
+        offset = max(offset, 0)
+        fetch_k = offset + top_k  # fetch enough to support the requested page
+
         # Handle Search Scope
         subset_photo_ids = None
         
@@ -217,17 +234,19 @@ class ImageSearchTool(BaseTool):
         query_request = {
             "user_id": user_id,
             "query": query_path,
-            "top_k": top_k,
+            "top_k": fetch_k,
             "subset_photo_ids": subset_photo_ids
         }
 
-        # perform multimodal search
-        search_results = self._perform_multimodal_search(query_request)
+        # perform multimodal search, then apply offset slicing
+        all_results, search_error = self._perform_multimodal_search(query_request)
+        search_results = all_results[offset:offset + top_k]
 
         # prepare output
-        tool_response = ImageSearchToolResponse(
-            search_results=search_results
-        ).model_dump_json()
+        response_dict = ImageSearchToolResponse(search_results=search_results).model_dump()
+        if search_error:
+            response_dict["error"] = search_error
+        tool_response = json.dumps(response_dict)
 
         artifact = {
             "photos": [photo_id for photo_id, _ in search_results]

@@ -27,6 +27,17 @@
 - **[Feb 12, 2026]**: 🚀 Full codebase, DISBench dataset, and [Leaderboard](https://huggingface.co/spaces/RUC-NLPIR/DISBench-Leaderboard) released.
 
 
+## 🎬 Web Demo
+
+We provide an interactive web demo that lets you browse a photo library, search with natural language, and **watch the AI agent's reasoning process in real time**.
+
+<div align="center">
+<video src="assets/demo.mp4" controls width="90%"></video>
+</div>
+
+> **Try it yourself** — see [demo/README.md](demo/README.md) for setup instructions.
+
+
 ## 💡 What is DeepImageSearch?
 
 **DeepImageSearch** represents a paradigm evolution in image retrieval, advancing from independent image matching to **corpus-level contextual reasoning over visual histories**. People capture thousands of photos over the years, forming rich episodic memories where information is distributed across temporal sequences rather than confined to single snapshots. Many real-world queries over such episodic memories cannot be resolved by evaluating each image independently. The target images can only be identified by exploring and reasoning over the entire image corpus. This **corpus-level contextual reasoning** makes **agentic capabilities essential rather than auxiliary**.

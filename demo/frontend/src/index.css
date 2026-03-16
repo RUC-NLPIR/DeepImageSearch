@@ -1,0 +1,290 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* ─── Light mode ──────────────────────────────────────────────────────── */
+  --color-surface: #ffffff;
+  --color-surface-secondary: #f7f7f8;
+  --color-surface-tertiary: #eeeff2;
+  --color-text-primary: #1a1a1a;
+  --color-text-secondary: #454545;
+  --color-text-tertiary: #787878;
+  --color-accent: #4338ca;
+  --color-accent-hover: #4f46e5;
+  --color-border: #e5e5e8;
+  --color-dot-active: #16a34a;
+  --color-dot-complete: #4338ca;
+  --color-backdrop: rgba(26, 26, 26, 0.45);
+  --color-glass-bg: rgba(255, 255, 255, 0.85);
+  --color-glass-border: rgba(229, 229, 232, 0.8);
+  --color-glass-bg-heavy: rgba(255, 255, 255, 0.97);
+  --color-accent-glow: rgba(67, 56, 202, 0.25);
+  --color-accent-glow-subtle: rgba(67, 56, 202, 0.08);
+  --color-code-bg: #f0f0f3;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+.dark {
+  --color-surface: #0c0c0a;
+  --color-surface-secondary: #161614;
+  --color-surface-tertiary: #201f1d;
+  --color-text-primary: #f0efe8;
+  --color-text-secondary: #a8a79e;
+  --color-text-tertiary: #6b6a63;
+  --color-accent: #818cf8;
+  --color-accent-hover: #a5b4fc;
+  --color-border: #2a2926;
+  --color-dot-active: #22c55e;
+  --color-dot-complete: #818cf8;
+  --color-backdrop: rgba(0, 0, 0, 0.72);
+  --color-glass-bg: rgba(12, 12, 10, 0.82);
+  --color-glass-border: rgba(255, 255, 255, 0.06);
+  --color-glass-bg-heavy: rgba(12, 12, 10, 0.94);
+  --color-accent-glow: rgba(129, 140, 248, 0.5);
+  --color-accent-glow-subtle: rgba(129, 140, 248, 0.12);
+  --color-code-bg: rgba(0, 0, 0, 0.32);
+  --color-surface-elevated: #1c1b19;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  letter-spacing: -0.01em;
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+/* ── Card elevation system ────────────────────────────────────────────── */
+.card-elevated {
+  box-shadow:
+    0 0 0 1px rgba(9, 9, 26, 0.05),
+    0 1px 3px rgba(9, 9, 26, 0.06),
+    0 4px 16px rgba(9, 9, 26, 0.04);
+  transition: box-shadow 0.18s ease;
+}
+.card-elevated:hover {
+  box-shadow:
+    0 0 0 1px rgba(9, 9, 26, 0.08),
+    0 2px 6px rgba(9, 9, 26, 0.08),
+    0 8px 28px rgba(9, 9, 26, 0.06);
+}
+.dark .card-elevated {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.05),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.dark .card-elevated:hover {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 99px;
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position:  200% 0; }
+}
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-secondary) 25%,
+    var(--color-surface-tertiary)   50%,
+    var(--color-surface-secondary) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* Ambient glow pulse */
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20px var(--color-accent-glow-subtle); }
+  50%       { box-shadow: 0 0 40px var(--color-accent-glow); }
+}
+.glow-pulse { animation: pulse-glow 3s ease-in-out infinite; }
+
+/* Gradient text */
+.text-gradient {
+  background: linear-gradient(125deg, #4338ca 0%, #0891b2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.dark .text-gradient {
+  background: linear-gradient(125deg, #a5b4fc 0%, #67e8f9 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Accent gradient background */
+.bg-accent-gradient {
+  background: linear-gradient(135deg, #4338ca, #6366f1, #0891b2);
+}
+.dark .bg-accent-gradient {
+  background: linear-gradient(135deg, #6366f1, #818cf8, #06b6d4);
+}
+
+/* Ambient background with noise texture */
+.canvas-ambient {
+  position: relative;
+  background:
+    radial-gradient(ellipse 70% 50% at 8% 8%, rgba(67, 56, 202, 0.03) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 40% at 92% 92%, rgba(8, 145, 178, 0.02) 0%, transparent 60%),
+    var(--color-surface);
+}
+.canvas-ambient::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 256px 256px;
+}
+.dark .canvas-ambient {
+  background:
+    radial-gradient(ellipse 70% 50% at 8% 8%, rgba(129, 140, 248, 0.04) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 40% at 92% 92%, rgba(6, 182, 212, 0.03) 0%, transparent 60%),
+    var(--color-surface);
+}
+
+/* ── Colored section cards — each tool type gets its own color ─────────
+   Used in StepItem.tsx for the main view step breakdown.
+   Each card has a tinted background, matching border, and left accent.   */
+
+.section-card {
+  border-radius: 12px;
+  padding: 14px 16px;
+  border: 1px solid transparent;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* All tool cards share a neutral background; only the left accent stripe carries color */
+.section-card-thinking,
+.section-card-search,
+.section-card-metadata,
+.section-card-filter,
+.section-card-photos {
+  background: var(--color-surface-secondary);
+  border-color: var(--color-border);
+}
+.section-card-thinking { border-left: 3px solid #818cf8; }
+.section-card-search   { border-left: 3px solid #60a5fa; }
+.section-card-metadata { border-left: 3px solid #fbbf24; }
+.section-card-filter   { border-left: 3px solid #a78bfa; }
+.section-card-photos   { border-left: 3px solid #34d399; }
+
+.dark .section-card-thinking,
+.dark .section-card-search,
+.dark .section-card-metadata,
+.dark .section-card-filter,
+.dark .section-card-photos {
+  background: var(--color-surface-secondary);
+  border-color: var(--color-border);
+}
+.dark .section-card-thinking { border-left-color: rgba(129, 140, 248, 0.5); }
+.dark .section-card-search   { border-left-color: rgba(96, 165, 250, 0.5); }
+.dark .section-card-metadata { border-left-color: rgba(251, 191, 36, 0.5); }
+.dark .section-card-filter   { border-left-color: rgba(167, 139, 250, 0.5); }
+.dark .section-card-photos   { border-left-color: rgba(52, 211, 153, 0.5); }
+
+/* Error — red (keeps tinted background for visibility) */
+.section-card-error {
+  background: #fef2f2;
+  border-color: #fecaca;
+  border-left: 3px solid #f87171;
+}
+.dark .section-card-error {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.2);
+  border-left-color: rgba(248, 113, 113, 0.5);
+}
+
+/* ── Active step container with rotating border ──────────────────────── */
+@property --angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.step-active-card {
+  border-radius: 16px;
+  background: var(--color-surface);
+  border: 1px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+  animation: active-glow-breathe 2.8s ease-in-out infinite;
+}
+.step-active-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 17px;
+  padding: 1px;
+  background: conic-gradient(from var(--angle), rgba(99, 102, 241, 0.06), rgba(99, 102, 241, 0.18), rgba(6, 182, 212, 0.12), rgba(99, 102, 241, 0.06));
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  animation: rotate-border 3s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes rotate-border {
+  to { --angle: 360deg; }
+}
+
+.dark .step-active-card::before {
+  background: conic-gradient(from var(--angle), rgba(129, 140, 248, 0.06), rgba(129, 140, 248, 0.2), rgba(6, 182, 212, 0.15), rgba(129, 140, 248, 0.06));
+}
+
+@keyframes active-glow-breathe {
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px rgba(67, 56, 202, 0.03),
+      0 1px 4px rgba(67, 56, 202, 0.04);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(67, 56, 202, 0.06),
+      0 2px 12px -4px rgba(67, 56, 202, 0.08);
+  }
+}
+
+/* Label shimmer while active step is streaming */
+@keyframes label-breathe {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.72; }
+}
+.label-breathing { animation: label-breathe 2.4s ease-in-out infinite; }
+
+/* ── Top progress bar ──────────────────────────────────────────────────── */
+@keyframes progress-slide {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+.progress-bar-slide {
+  animation: progress-slide 1.5s ease-in-out infinite;
+}

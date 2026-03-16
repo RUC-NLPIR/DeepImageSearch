@@ -1,0 +1,16 @@
+# Environment / Secrets
+.env
+.env.local
+.env.*.local
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+
+# Screenshots (large binary files)
+frontend/screenshot_*.png
+
+# Python cache
+__pycache__/
+*.py[cod]

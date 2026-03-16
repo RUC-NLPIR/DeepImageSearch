@@ -169,6 +169,41 @@ class ExternalApiClient:
             with open(image_path, 'rb') as f:
                 return f.read()
     
+    def _prepare_dashscope_input(self, query_parts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """
+        Convert query parts to DashScope multimodal embedding format.
+
+        DashScope expects a list with a single dict that merges all modalities:
+            [{"text": "...", "image": "data:image/jpeg;base64,..."}]
+        """
+        item: Dict[str, Any] = {}
+        for part in query_parts:
+            part_type = part["type"]
+            content = part["content"]
+
+            if part_type == "text":
+                item["text"] = content
+
+            elif part_type == "image_path":
+                image_data = self._resize_image_if_needed(content)
+                image_format = self._get_image_format(content)
+                image_base64 = base64.b64encode(image_data).decode("utf-8")
+                item["image"] = f"data:image/{image_format};base64,{image_base64}"
+
+            elif part_type == "image_base64":
+                base64_str = content
+                if "," in content:
+                    base64_str = content.split(",", 1)[1]
+                raw_data = base64.b64decode(base64_str)
+                processed_data = self._process_image_data(raw_data)
+                final_base64 = base64.b64encode(processed_data).decode("utf-8")
+                item["image"] = f"data:image/jpeg;base64,{final_base64}"
+
+            elif part_type == "image_url":
+                item["image"] = content
+
+        return [item]
+
     def _prepare_multimodal_inputs(self, query_parts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """
         Prepare multimodal input list
@@ -251,8 +286,14 @@ class ExternalApiClient:
         """
         embedding = None
         api_type = self.authenticator.api_type
-        
-        if api_type == "andesgpt":
+
+        if api_type == "dashscope":
+            # DashScope response: {"output": {"embeddings": [{"embedding": [...]}]}, ...}
+            output = result.get("output", {})
+            embeddings = output.get("embeddings", [])
+            if embeddings:
+                embedding = embeddings[0].get("embedding")
+        elif api_type == "andesgpt":
             if 'code' in result and result['code'] != 0:
                 error_msg = result.get('msg', 'Unknown error')
                 raise ValueError(f"API returned error: code={result['code']}, msg={error_msg}")
@@ -435,7 +476,16 @@ class ExternalApiClient:
         model_name_lower = self.config.model_name.lower()
         
         # 2. Build request body (branch processing)
-        if api_type == "openai" and "qwen3-vl-embedding" in model_name_lower:
+        if api_type == "dashscope":
+            # [Alibaba Cloud DashScope multimodal embedding format]
+            # input.contents is a list, not input directly
+            body = {
+                "model": self.config.model_name,
+                "input": {
+                    "contents": self._prepare_dashscope_input(query_parts),
+                },
+            }
+        elif api_type == "openai" and "qwen3-vl-embedding" in model_name_lower:
             # [Qwen3-VL-Embedding special format]
             body = {
                 "model": self.config.model_name,
@@ -469,9 +519,8 @@ class ExternalApiClient:
             }
         else:
             # [AndesGPT / Doubao format] directly use flat list
-            final_input = content_parts
             body = {
-                "input": final_input,
+                "input": content_parts,
                 "model": self.config.model_name
             }
         

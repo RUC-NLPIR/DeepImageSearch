@@ -23,6 +23,7 @@ solution:
     - if not, normalize using OpenCage geocoder.
     - filter the photos using "in" logic "normalized_query_address in metadata_address".
 """
+import json
 from typing import Dict, List, Any, Optional
 from pydantic import BaseModel, Field
 from typing import Annotated
@@ -81,6 +82,21 @@ class FilterMetadataToolArgsNoMemory(BaseModel):
             "- \"time > '2024' and match_address(address, 'King County, Washington')\""
         ),
     )
+
+    top_k: int = Field(
+        20,
+        description="Maximum number of matched photos to return. Default is 20, maximum is 20."
+    )
+
+    offset: int = Field(
+        0,
+        description=(
+            "Zero-based offset for pagination. "
+            "offset=0 returns the first top_k matches, offset=20 returns the next 20, etc. "
+            "Use this when total_matches > top_k and you need more results."
+        )
+    )
+
     # These arguments are hidden from the LLM and injected by the graph state
     id2metadata: Annotated[Dict[str, Dict[str, Any]], InjectedState("id2metadata")]
     photo_subsets: Annotated[Dict[str, List[str]], InjectedState("photo_subsets")]
@@ -102,8 +118,9 @@ class FilterMetadataToolArgs(FilterMetadataToolArgsNoMemory):
 
 
 class FilterMetadataToolResponse(BaseModel):
-    num_photos: int = Field(..., description="The number of photos that match the expression.")
-    photos: List[str] = Field(..., description="A list of photo ids that match the expression.")
+    total_matches: int = Field(..., description="Total number of photos that match the expression.")
+    num_photos: int = Field(..., description="The number of photos returned in this page.")
+    photos: List[str] = Field(..., description="A list of photo ids for this page.")
 
 
 # ------------------- Tool -------------------
@@ -113,11 +130,13 @@ class FilterMetadataTool(BaseTool):
         "Filter photos by metadata (time, address) using a constrained boolean expression.\n\n"
 
         "OUTPUT:\n"
-        "- num_photos: int: the number of returned photos.\n"
-        "- photos: List[str]: a list of photo ids that match the filtering condition.\n\n"
+        "- total_matches: int: the total number of photos that match the expression.\n"
+        "- num_photos: int: the number of photos returned in this page.\n"
+        "- photos: List[str]: a list of photo ids for this page (up to top_k).\n\n"
 
         "RULES:\n"
-        "- By default, filtering is performed on the entire album .\n"
+        "- By default, filtering is performed on the entire album.\n"
+        "- At most 20 photos are returned per call. If total_matches > top_k, use `offset` to paginate.\n"
         "- Do NOT use filter_within just because subsets exist; only use it when the user intent or previous reasoning clearly restricts scope.\n"
         "- Some events (e.g. conferences, trips, celebrations, or festivals) often span multiple days and occur across nearby places. For event-anchored queries, treat dates and addresses as approximate. \n"
         "- If strict time or address filters no plausible match emerges, incrementally relax the constraints by broadening the date range or address."
@@ -140,6 +159,8 @@ class FilterMetadataTool(BaseTool):
     def _run(
         self,
         expression: str,
+        top_k: int = 20,
+        offset: int = 0,
         save_as: Optional[str] = None,
         filter_within: Optional[str] = None,
         *,
@@ -255,18 +276,27 @@ class FilterMetadataTool(BaseTool):
                     )]}
                 )
 
+        # --- Pagination ---
+        top_k = min(max(top_k, 1), 20)
+        offset = max(offset, 0)
+        total_matches = len(matched_ids)
+        page_ids = matched_ids[offset:offset + top_k]
+
         # --- Prepare Output ---
         tool_output = {
-            "num_photos": len(matched_ids),
-            "photos": matched_ids
+            "total_matches": total_matches,
+            "num_photos": len(page_ids),
+            "photos": page_ids,
         }
         tool_message = ToolMessage(
-            content=tool_output,
+            content=json.dumps(tool_output),
+            artifact={"photos": page_ids},
             tool_call_id=tool_call_id,
             name=self.name
         )
         state_update = {"messages": [tool_message]}
 
+        # save_as saves ALL matched IDs (not just the page) so subset is complete
         if save_as:
             state_update["photo_subsets"] = {save_as: matched_ids}
 

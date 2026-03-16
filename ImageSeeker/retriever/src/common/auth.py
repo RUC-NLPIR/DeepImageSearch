@@ -87,12 +87,16 @@ class APIAuthenticator:
         # 1. Detect AndesGPT (keep old logic)
         if "andesgpt" in url_lower:
             return "andesgpt"
-        
+
         # 2. Detect Doubao (keep old logic)
-        if "doubao" in url_lower or "volcengine" in url_lower:
+        if "doubao" in url_lower or "volcengine" in url_lower or "volces.com" in url_lower:
             return "doubao"
-            
-        # 3. Other cases default to OpenAI standard format (local deployment goes here)
+
+        # 3. Detect Alibaba Cloud DashScope
+        if "dashscope" in url_lower:
+            return "dashscope"
+
+        # 4. Other cases default to OpenAI standard format (local deployment goes here)
         return "openai"
     
     def _sign_andesgpt(self, body: str, params: Optional[Dict] = None) -> str:

@@ -10,11 +10,37 @@ Support:
 
 import os
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, Mapping, Optional
 from langchain_core.language_models.chat_models import BaseChatModel
+from langchain_core.messages import AIMessageChunk, BaseMessageChunk
 from langchain_openai import ChatOpenAI
+from langchain_openai.chat_models.base import _convert_delta_to_message_chunk
 from langchain_anthropic import ChatAnthropic
 from langchain_google_genai import ChatGoogleGenerativeAI
+
+
+def _convert_delta_with_reasoning(
+    _dict: Mapping[str, Any], default_class: type[BaseMessageChunk]
+) -> BaseMessageChunk:
+    """Like _convert_delta_to_message_chunk but also captures reasoning_content."""
+    chunk = _convert_delta_to_message_chunk(_dict, default_class)
+    reasoning = _dict.get("reasoning_content")
+    if reasoning and isinstance(chunk, AIMessageChunk):
+        chunk.additional_kwargs["reasoning_content"] = reasoning
+    return chunk
+
+
+class ChatOpenAIWithReasoning(ChatOpenAI):
+    """ChatOpenAI subclass that captures reasoning_content from extended thinking models."""
+
+    def _convert_chunk_to_generation_chunk(self, chunk, default_chunk_class, base_generation_info):
+        import langchain_openai.chat_models.base as _base
+        _orig = _base._convert_delta_to_message_chunk
+        _base._convert_delta_to_message_chunk = _convert_delta_with_reasoning
+        try:
+            return super()._convert_chunk_to_generation_chunk(chunk, default_chunk_class, base_generation_info)
+        finally:
+            _base._convert_delta_to_message_chunk = _orig
 
 
 @dataclass
@@ -124,7 +150,7 @@ def _create_openai_model(config: ModelConfig) -> BaseChatModel:
         **config.generation_config
     }
     
-    return ChatOpenAI(**model_kwargs)
+    return ChatOpenAIWithReasoning(**model_kwargs)
 
 
 def _create_anthropic_model(config: ModelConfig) -> BaseChatModel:

@@ -463,7 +463,7 @@ def create_compress_history_node(memory_llm: ChatOpenAI) -> Callable[[AlbumState
         if not triggered_by_agent and last_ai_message_idx is not None:
             # Get total_tokens from the last AIMessage's usage_metadata
             last_ai_msg = messages[last_ai_message_idx]
-            total_tokens = getattr(last_ai_msg, "usage_metadata", {}).get("total_tokens", None)
+            total_tokens = (getattr(last_ai_msg, "usage_metadata", None) or {}).get("total_tokens", None)
             if total_tokens is not None:
                 # Add 10000 tokens buffer and compare to max_context_tokens
                 estimated_tokens = total_tokens + 20000
