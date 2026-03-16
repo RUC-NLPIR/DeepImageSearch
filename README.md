@@ -32,7 +32,7 @@
 We provide an interactive web demo that lets you browse a photo library, search with natural language, and **watch the AI agent's reasoning process in real time**.
 
 <div align="center">
-<video src="assets/demo.mp4" controls width="90%"></video>
+<video src="https://github.com/user-attachments/assets/fd066e6c-6f35-4527-9778-2e665325b220" controls width="90%"></video>
 </div>
 
 > **Try it yourself** — see [demo/README.md](demo/README.md) for setup instructions.
