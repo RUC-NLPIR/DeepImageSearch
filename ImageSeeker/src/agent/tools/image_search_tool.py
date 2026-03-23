@@ -242,7 +242,8 @@ class ImageSearchTool(BaseTool):
         all_results, search_error = self._perform_multimodal_search(query_request)
         search_results = all_results[offset:offset + top_k]
 
-        # prepare output
+        # prepare output (round scores to 2 decimal places to save tokens)
+        search_results = [(pid, round(score, 2)) for pid, score in search_results]
         response_dict = ImageSearchToolResponse(search_results=search_results).model_dump()
         if search_error:
             response_dict["error"] = search_error

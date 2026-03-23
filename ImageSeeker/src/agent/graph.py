@@ -332,22 +332,13 @@ def load_tool_images(state: AlbumState) -> dict:
             tool_info += "Failed to load photo IDs: \n{tool_failed_reports}"
         instruction += tool_info.format(tool_name=tool_name, tool_args=args_str, photo_ids=photo_ids, len_tool_loaded_photos=len_tool_loaded_photos, tool_loaded_ids=tool_loaded_ids, tool_failed_reports=tool_failed_reports)
     
-    human_messages.append(HumanMessage(content=[{"type": "text", "text": instruction}]))
-
-    # Step 6: Create one HumanMessage per photo
+    # Step 6: Combine instruction and all photos into a single HumanMessage
+    content_blocks = [{"type": "text", "text": instruction}]
     for pid, data_url in loaded_photos:
-        photo_content = [
-            {"type": "text", "text": f"Photo ID: {pid}"},
-            {
-                "type": "image_url",
-                "image_url": {
-                    "url": data_url
-                }
-            }
-        ]
-        human_messages.append(HumanMessage(content=photo_content))
+        content_blocks.append({"type": "text", "text": f"Photo ID: {pid}"})
+        content_blocks.append({"type": "image_url", "image_url": {"url": data_url}})
 
-    return {"messages": human_messages}
+    return {"messages": [HumanMessage(content=content_blocks)]}
 
 
 # --------------- Compress History Node ---------------
