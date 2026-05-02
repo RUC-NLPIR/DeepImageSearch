@@ -23,6 +23,7 @@
 
 ## 📣 Latest News
 
+- **[May 1, 2026]**: 🎉 Our paper has been accepted by **ICML 2026**!
 - **[Feb 12, 2026]**: 📄 Our paper is now available on [arXiv](https://arxiv.org/abs/2602.10809).
 - **[Feb 12, 2026]**: 🚀 Full codebase, DISBench dataset, and [Leaderboard](https://huggingface.co/spaces/RUC-NLPIR/DISBench-Leaderboard) released.
 
